@@ -1,0 +1,43 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      # Gera o projeto no servidor (a mágica que evita você criar pastas no celular)
+      - name: Gerar scaffold Android/iOS
+        run: |
+          flutter create /tmp/scaffold --project-name one
+          cp -r /tmp/scaffold/android .
+          cp -r /tmp/scaffold/ios .
+          cp /tmp/scaffold/.metadata . 2>/dev/null || true
+          cp /tmp/scaffold/analysis_options.yaml . 2>/dev/null || true
+
+      # Adiciona as bibliotecas com versões que batem com o SDK do servidor
+      - name: Adicionar dependencias
+        run: |
+          flutter pub add path_provider
+          flutter pub add video_player
+          flutter pub add dio
+      - run: flutter pub get
+      - run: flutter build apk --release --split-per-abi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: build/app/outputs/flutter-apk/*-release.apk
